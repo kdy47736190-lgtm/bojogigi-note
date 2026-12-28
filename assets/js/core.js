@@ -1,4 +1,4 @@
-/* 모든 쪽에서 함께 쓰는 기능: 메뉴, 보기 설정, 읽어주기, 담기, 비교 */
+/* 모든 페이지에서 함께 쓰는 기능: 메뉴, 보기 설정, 읽어주기, 비교 목록, 용어 풀이 */
 (function () {
   var D = window.NOTE, root = document.documentElement;
 
@@ -9,8 +9,10 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function device(id) { return D.devices.filter(function (d) { return d.id === id; })[0]; }
-  function name(list, id) { return list.filter(function (x) { return x.id === id; })[0].name; }
+  function find(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+  function device(id) { return find(D.devices, id); }
+  /* 받침이 있으면 '을', 없으면 '를' */
+  function eul(w) { var c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c % 28 === 0 ? '를' : '을'); }
 
   var toastTimer;
   function toast(msg) {
@@ -18,6 +20,10 @@
     t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+  function copy(text, done) {
+    if (!navigator.clipboard) { toast('이 브라우저에서는 복사할 수 없습니다'); return; }
+    navigator.clipboard.writeText(text).then(function () { toast(done); }, function () { toast('복사하지 못했습니다'); });
   }
 
   /* 초성 검색: 'ㅂㅊㄱ'으로도 '보청기'를 찾는다 */
@@ -32,35 +38,65 @@
     return t.indexOf(q) >= 0;
   }
 
-  /* 담기와 비교 */
-  function list(kind) { return store.get(kind, []).filter(device); }
-  function toggle(kind, id) {
-    var now = list(kind), at = now.indexOf(id), d = device(id);
-    if (at >= 0) { now.splice(at, 1); toast(d.name + '을(를) ' + (kind === 'saved' ? '메모에서 뺐습니다' : '비교에서 뺐습니다')); }
-    else {
-      if (kind === 'compare' && now.length >= 3) { toast('비교는 세 가지까지 할 수 있습니다. 하나를 먼저 빼 주세요.'); return false; }
-      now.push(id); toast(d.name + '을(를) ' + (kind === 'saved' ? '상담 메모에 담았습니다' : '비교에 넣었습니다'));
-    }
-    if (!store.set(kind, now)) toast('이 브라우저에서는 저장할 수 없습니다. 사생활 보호 모드인지 확인해 주세요.');
-    document.dispatchEvent(new CustomEvent('note:list', { detail: kind }));
-    return true;
+  /* 비교 목록 */
+  function compared() { return store.get('compare', []).filter(device); }
+  function toggleCompare(id) {
+    var now = compared(), at = now.indexOf(id), n = device(id).name;
+    if (at >= 0) { now.splice(at, 1); toast(eul(n) + ' 비교에서 뺐습니다'); }
+    else if (now.length >= 3) { toast('비교는 세 가지까지 할 수 있습니다. 하나를 먼저 빼 주세요.'); return; }
+    else { now.push(id); toast(eul(n) + ' 비교에 넣었습니다'); }
+    if (!store.set('compare', now)) toast('이 브라우저에서는 저장할 수 없습니다. 개인정보 보호 모드인지 확인해 주세요.');
+    document.dispatchEvent(new Event('note:compare'));
   }
-  function pickButtons(id) {
-    var s = list('saved').indexOf(id) >= 0, c = list('compare').indexOf(id) >= 0, n = esc(device(id).name);
-    return '<button type="button" class="btn" data-pick="saved" data-id="' + id + '" aria-pressed="' + s + '">' + (s ? '담음' : '담기') + '<span class="sr"> ' + n + '</span></button>' +
-           '<button type="button" class="btn" data-pick="compare" data-id="' + id + '" aria-pressed="' + c + '">' + (c ? '비교 중' : '비교') + '<span class="sr"> ' + n + '</span></button>';
+  function compareButton(id) {
+    var on = compared().indexOf(id) >= 0;
+    return '<button type="button" class="btn" data-compare="' + id + '" aria-pressed="' + on + '">' + (on ? '비교에서 빼기' : '비교에 넣기') + '<span class="sr"> ' + esc(device(id).name) + '</span></button>';
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-pick]');
-    if (b) toggle(b.dataset.pick, b.dataset.id);
+    var b = e.target.closest('[data-compare]');
+    if (b) toggleCompare(b.dataset.compare);
   });
-  document.addEventListener('note:list', function () {
-    $$('[data-pick]').forEach(function (b) {
-      var on = list(b.dataset.pick).indexOf(b.dataset.id) >= 0;
+  document.addEventListener('note:compare', function () {
+    $$('[data-compare]').forEach(function (b) {
+      var on = compared().indexOf(b.dataset.compare) >= 0;
       b.setAttribute('aria-pressed', on);
-      b.firstChild.nodeValue = b.dataset.pick === 'saved' ? (on ? '담음' : '담기') : (on ? '비교 중' : '비교');
+      b.firstChild.nodeValue = on ? '비교에서 빼기' : '비교에 넣기';
     });
   });
+
+  /* 용어 풀이: 설명에 처음 나오는 용어를 누르면 바로 뒤에 뜻이 열린다 */
+  function terms(box) {
+    var left = D.words.slice().sort(function (a, b) { return b[0].length - a[0].length; });
+    $$('p, li, dd', box).forEach(function (el) {
+      if (el.closest('.no-terms')) return;
+      Array.prototype.slice.call(el.childNodes).forEach(function scan(node) {
+        if (node.nodeType !== 3) return;
+        for (var i = 0; i < left.length; i++) {
+          var w = left[i][0], at = node.nodeValue.indexOf(w);
+          if (at < 0 || (at > 0 && /[가-힣A-Za-z]/.test(node.nodeValue[at - 1]))) continue;
+          var rest = node.splitText(at); rest.nodeValue = rest.nodeValue.slice(w.length);
+          var b = document.createElement('span');
+          b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'term'; b.textContent = w; b.setAttribute('aria-expanded', 'false');
+          var d = document.createElement('span');
+          d.className = 'term-def'; d.hidden = true; d.textContent = left[i][1];
+          node.parentNode.insertBefore(b, rest); node.parentNode.appendChild(d);
+          b.addEventListener('click', function () { d.hidden = !d.hidden; b.setAttribute('aria-expanded', !d.hidden); });
+          b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(); } });
+          left.splice(i, 1); scan(node); scan(rest); return;
+        }
+      });
+    });
+  }
+
+  /* 지역 센터 */
+  var CITY = ['서울', '세종', '대구', '부산', '인천', '광주', '대전', '울산'];
+  function regions() { return D.centers.map(function (c) { return c[0]; }).filter(function (r, i, a) { return a.indexOf(r) === i; }); }
+  function centerItems(region) {
+    return D.centers.filter(function (c) { return !region || c[0] === region; }).map(function (c) {
+      var map = /[0-9]/.test(c[3]) ? ' <a href="https://map.naver.com/p/search/' + encodeURIComponent((CITY.indexOf(c[0]) >= 0 ? c[0] + ' ' : '') + c[3].split(',')[0]) + '" target="_blank" rel="noopener">지도<span class="sr"> ' + c[1] + ' 새 창</span></a>' : '';
+      return '<li><strong>' + (region ? '' : c[0] + ' ') + c[1] + '</strong><a class="tel" href="tel:' + c[2] + '">' + c[2] + '</a><span>' + c[3] + map + '</span></li>';
+    }).join('');
+  }
 
   /* 소리 내어 읽기 */
   var speech = {
@@ -79,17 +115,18 @@
     stop: function () { if (speech.ok) speechSynthesis.cancel(); }
   };
   var reading = false;
+  function unmark() { $$('.reading').forEach(function (n) { n.classList.remove('reading'); }); }
   function readPage() {
     var btn = $('#read-page');
-    if (reading) { reading = false; speech.stop(); $$('.reading').forEach(function (n) { n.classList.remove('reading'); }); btn.textContent = '이 쪽 읽어주기'; return; }
+    if (reading) { reading = false; speech.stop(); unmark(); btn.textContent = '이 페이지 읽어주기'; return; }
     var parts = $$('main h1, main h2, main h3, main p, main li, main dt, main dd, main th, main td').filter(function (n) {
       return n.offsetParent && !n.closest('[aria-hidden="true"]') && !$('p, li, h3, dl', n) && n.textContent.trim();
     });
     reading = true; btn.textContent = '읽기 멈추기'; $('#view').close();
     toast('읽기 시작합니다. 멈추려면 보기 설정을 여세요.');
     (function next(i) {
-      $$('.reading').forEach(function (n) { n.classList.remove('reading'); });
-      if (!reading || i >= parts.length) { reading = false; btn.textContent = '이 쪽 읽어주기'; return; }
+      unmark();
+      if (!reading || i >= parts.length) { reading = false; btn.textContent = '이 페이지 읽어주기'; return; }
       parts[i].classList.add('reading');
       parts[i].scrollIntoView({ block: 'center' });
       speech.say(parts[i].textContent.trim(), null, function () { next(i + 1); });
@@ -106,15 +143,9 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     applyView();
-    var menuBtn = $('.menu-btn'), menu = $('#menu');
-    menuBtn.addEventListener('click', function () {
-      var open = menu.classList.toggle('open');
-      menuBtn.setAttribute('aria-expanded', open);
-      menuBtn.textContent = open ? '메뉴 닫기' : '메뉴';
-    });
     var dlg = $('#view');
     $('.view-btn').addEventListener('click', function () { dlg.showModal(); });
-    dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+    $$('dialog').forEach(function (d) { d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); });
     dlg.addEventListener('change', function (e) {
       if (e.target.name === 'rate') { store.set('rate', +e.target.value); return; }
       var v = store.get('view', {}); v[e.target.name] = e.target.value; store.set('view', v); applyView();
@@ -136,15 +167,7 @@
     $$('[data-checked]').forEach(function (n) { n.textContent = D.checked; });
   });
 
-  function pins(groups) {
-    return groups.map(function (g) {
-      if (g.space) return '<span class="gap"></span>';
-      if (!g.cells) return '';
-      return '<span class="syl"><span class="cells">' + g.cells.map(function (c) {
-        return '<span class="cell">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<i' + (c.indexOf(n) >= 0 ? ' class="up"' : '') + '></i>'; }).join('') + '</span>';
-      }).join('') + '</span><span>' + esc(g.src) + '</span></span>';
-    }).join('');
-  }
+  function still() { return root.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
-  window.App = { D: D, $: $, $$: $$, esc: esc, store: store, toast: toast, matches: matches, device: device, name: name, list: list, toggle: toggle, pickButtons: pickButtons, speech: speech, pins: pins };
+  window.App = { D: D, $: $, $$: $$, esc: esc, store: store, toast: toast, copy: copy, matches: matches, find: find, device: device, compared: compared, compareButton: compareButton, terms: terms, regions: regions, centerItems: centerItems, speech: speech, still: still };
 })();

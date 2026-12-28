@@ -1,6 +1,11 @@
 /* 기기 그림. 모두 48x48 칸에 직접 그린 선 그림입니다. */
 window.PICS = (function () {
   var P = {
+    'area-see': '<path d="M3 24C12 9 36 9 45 24c-9 15-33 15-42 0z"/><circle cx="24" cy="24" r="7"/>',
+    'area-hear': '<g transform="translate(-9 0)"><path d="M12 20C12 11 17 5 25 5s14 6 14 13c0 10-10 12-11 19-1 7-10 8-12 1"/><path d="M20 21c0-8 11-8 11-1 0 5-6 5-6 11"/></g>',
+    'area-speak': '<g transform="translate(-2 0)"><path d="M5 7h38v25H23L12 42V32H5z"/><path d="M14 16h20M14 23h12"/></g>',
+    'area-hand': '<g transform="translate(-6 0)"><path d="M17 27V9c0-5 7-5 7 0v13"/><path d="M24 19c0-4 6-4 6 0v4c0-4 6-4 6 0v3c0-4 6-3 6 1v7c0 6-4 10-10 10h-5c-5 0-7-2-10-7l-7-11c-2-4 3-7 6-3l4 4"/></g>',
+    'area-move': '<g transform="translate(-6 0)"><circle cx="20" cy="7" r="3.500"/><path d="M20 14v13h11l6 12h4M20 19h10"/><path d="M14 22a11 11 0 1015 15"/></g>',
     'braille-display': '<path d="M4 14h40v20H4z"/><path d="M4 26h40" /><g class="f"><circle cx="11" cy="31" r="1.4"/><circle cx="17" cy="31" r="1.4"/><circle cx="23" cy="31" r="1.4"/><circle cx="29" cy="31" r="1.4"/><circle cx="37" cy="31" r="1.4"/></g><path d="M10 20h5M19 20h5M28 20h5"/>',
     'screen-reader': '<rect x="7" y="4" width="20" height="40" rx="3"/><path d="M12 13h10M12 20h10M12 27h6"/><path d="M33 17c3 4 3 10 0 14M39 12c5 7 5 17 0 24"/>',
     'magnifier': '<path d="M4 5h40v26H4z"/><path d="M12 12h10c0 6-3 10-10 13M31 10v16M31 17h6"/><path d="M24 31v5M9 43h30M24 36l-8 7M24 36l8 7"/>',

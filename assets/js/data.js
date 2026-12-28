@@ -4,23 +4,24 @@ window.NOTE = {
   dataYear: 2026,
   checked: '2026년 12월 28일',
 
-  /* 상황 분류. color는 style.css의 --line-* 값과 짝을 이룹니다. */
+  /* 상황 분류. title은 목록의 제목, hint는 첫 화면 버튼의 설명입니다. */
   areas: [
-    { id: 'see', name: '보기' },
-    { id: 'hear', name: '듣기' },
-    { id: 'speak', name: '말하기' },
-    { id: 'hand', name: '손 쓰기' },
-    { id: 'move', name: '이동·안전' }
+    { id: 'see', name: '보기', title: '보기 어려울 때', hint: '작은 글씨, 화면, 길 찾기' },
+    { id: 'hear', name: '듣기', title: '듣기 어려울 때', hint: '말소리, 초인종, 알람, TV' },
+    { id: 'speak', name: '말하기', title: '말하기 어려울 때', hint: '대화, 전화 통화' },
+    { id: 'hand', name: '손 쓰기', title: '손을 쓰기 어려울 때', hint: '마우스, 버튼, 전등 켜기' },
+    { id: 'move', name: '이동·안전', title: '걷기 어렵거나 넘어질까 걱정될 때', hint: '외출, 혼자 있는 시간' }
   ],
 
   situations: [
     { area: 'see', text: '작은 글씨가 잘 안 보여요', devices: ['magnifier', 'ocr', 'screen-reader'] },
     { area: 'see', text: '책이나 화면을 눈으로 읽을 수 없어요', devices: ['screen-reader', 'braille-display', 'ocr', 'daisy'] },
     { area: 'see', text: '건물 입구나 횡단보도를 찾기 어려워요', devices: ['guide-remote'] },
+    { area: 'see', text: 'TV 화면 내용을 알기 어려워요', devices: ['custom-tv'] },
     { area: 'hear', text: '말소리가 작거나 흐리게 들려요', devices: ['hearing-aid', 'live-caption'] },
     { area: 'hear', text: '초인종이나 화재경보를 못 들어요', devices: ['signal-device'] },
     { area: 'hear', text: '알람 소리로는 일어나기 어려워요', devices: ['vibration-watch'] },
-    { area: 'hear', text: 'TV 소리나 화면 내용을 알기 어려워요', devices: ['custom-tv'] },
+    { area: 'hear', text: 'TV 소리를 듣기 어려워요', devices: ['custom-tv'] },
     { area: 'speak', text: '말로 뜻을 전하기 어려워요', devices: ['aac', 'video-relay'] },
     { area: 'speak', text: '음성 통화를 하기 어려워요', devices: ['video-relay', 'live-caption'] },
     { area: 'hand', text: '마우스를 잡고 움직이기 어려워요', devices: ['head-mouse', 'eye-mouse', 'switch'] },
@@ -74,8 +75,7 @@ window.NOTE = {
         ['소리', '스피커나 이어폰으로 들려줍니다. 속도는 사용자가 정합니다.']
       ],
       checks: ['휴대폰은 새로 사지 않아도 됩니다. 아이폰은 VoiceOver, 안드로이드폰은 TalkBack이 들어 있습니다', '컴퓨터에서 자주 쓰는 프로그램을 읽을 수 있는지', '점자정보단말기와 함께 쓸 수 있는지'],
-      support: [['ict', ''], ['grant', '텍스트 음성 변환(TTS) 장치 및 소프트웨어, 시각장애, 기준액 85만 원']],
-      tryLink: ['try.html#reader', '내 휴대폰에서 켜 보기']
+      support: [['ict', ''], ['grant', '텍스트 음성 변환(TTS) 장치 및 소프트웨어, 시각장애, 기준액 85만 원']]
     },
     {
       id: 'magnifier', name: '독서확대기', keys: '확대경 영상확대 저시력 화면확대', areas: ['see'],
@@ -89,8 +89,7 @@ window.NOTE = {
         ['화면', '바꾼 영상을 바로 보여 줍니다. 처리가 늦으면 종이를 움직일 때 화면이 끌려 보입니다.']
       ],
       checks: ['평소 읽는 거리에서 필요한 배율', '검은 바탕에 흰 글자, 노란 글자처럼 색을 바꿀 수 있는지', '들고 다닐 것인지, 책상에 둘 것인지'],
-      support: [['ict', ''], ['grant', '영상 확대 시스템(독서확대기), 시각장애, 기준액 270만 원']],
-      tryLink: ['try.html#contrast', '글자색과 바탕색 대비 확인하기']
+      support: [['ict', ''], ['grant', '영상 확대 시스템(독서확대기), 시각장애, 기준액 270만 원']]
     },
     {
       id: 'ocr', name: '문자인식 읽기 기기', keys: 'OCR 광학문자판독 문서 읽기 안경', areas: ['see'],
@@ -160,8 +159,7 @@ window.NOTE = {
         ['불빛·진동', '수신기가 LED를 깜박이거나 모터를 떨게 합니다.']
       ],
       checks: ['초인종, 화재경보, 전화를 서로 다르게 알려 주는지', '잠자는 방에서도 알 수 있는지', '정전 때도 작동하는지'],
-      support: [['grant', '신호장치, 청각장애, 기준액 58만 원']],
-      tryLink: ['try.html#light', '소리를 불빛으로 바꿔 보기']
+      support: [['grant', '신호장치, 청각장애, 기준액 58만 원']]
     },
     {
       id: 'vibration-watch', name: '진동시계', keys: '알람 손목시계', areas: ['hear'],
@@ -232,8 +230,7 @@ window.NOTE = {
         ['소리', '스피커로 상대방에게 들려줍니다.']
       ],
       checks: ['어떤 방법으로 고를 수 있는지 먼저 확인하기', '낱말판을 직접 고칠 수 있는지', '언어재활사와 함께 써 볼 수 있는지'],
-      support: [['ict', ''], ['grant', '대화용 장치, 뇌병변·지적·자폐성·청각·언어장애, 기준액 89만 원']],
-      tryLink: ['try.html#switch', '버튼 하나로 말해 보기']
+      support: [['ict', ''], ['grant', '대화용 장치, 뇌병변·지적·자폐성·청각·언어장애, 기준액 89만 원']]
     },
     {
       id: 'eye-mouse', name: '안구마우스', keys: '시선추적 아이트래커 눈', areas: ['hand', 'speak'],
@@ -275,8 +272,7 @@ window.NOTE = {
         ['선택', '눌린 순간 표시된 항목이 선택됩니다.']
       ],
       checks: ['가장 덜 힘든 부위가 어디인지', '표시가 옮겨 가는 빠르기를 바꿀 수 있는지', '휴대폰·태블릿과 연결하는 방법'],
-      support: [['grant', '보조기기용 액세서리(스위치), 뇌병변장애, 기준액 16만 원'], ['ict', '']],
-      tryLink: ['try.html#switch', '버튼 하나로 골라 보기']
+      support: [['grant', '보조기기용 액세서리(스위치), 뇌병변장애, 기준액 16만 원'], ['ict', '']]
     },
     {
       id: 'env-control', name: '환경 제어 장치', keys: '스마트홈 리모컨 음성 전등 커튼', areas: ['hand'],

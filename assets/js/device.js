@@ -1,5 +1,6 @@
+/* 기기 페이지. 모든 기기를 같은 순서로 보여 준다: 소개, 작동 원리, 직접 해 보기, 지원 제도, 문의할 곳 */
 (function () {
-  var A = window.App, D = A.D, box = A.$('#device');
+  var A = window.App, D = A.D, box = A.$('#device'), clean;
 
   var piezo = '<div class="figure" id="piezo"><svg viewBox="0 0 640 250" role="img" aria-label="왼쪽이 고정된 압전 막대와 그 끝에 놓인 점자 핀">' +
     '<g fill="none" stroke="currentColor" stroke-width="4" style="color:var(--ink)">' +
@@ -25,52 +26,77 @@
     function go() {
       cancelAnimationFrame(raf);
       var target = on ? 1 : 0;
-      if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) { lift = target; draw(); return; }
+      if (A.still()) { lift = target; draw(); return; }
       (function step() { lift += (target - lift) * .22; if (Math.abs(target - lift) < .01) lift = target; draw(); if (lift !== target) raf = requestAnimationFrame(step); })();
     }
     A.$('#pz-btn').addEventListener('click', function () { on = !on; text(); go(); });
     draw(); text();
   }
 
-  function supportHtml(d) {
+  function areaOf(d) {
+    return A.find(D.areas, D.situations.filter(function (s) { return s.devices.indexOf(d.id) >= 0; }).map(function (s) { return s.area; })[0] || d.areas[0]);
+  }
+  function aids(d) {
     if (!d.support.length) return '<p>따로 확인한 지원 제도가 없습니다. 무료로 쓸 수 있는 앱이나 휴대폰 기본 기능을 먼저 찾아보세요.</p>';
-    return d.support.map(function (x) {
-      var s = D.schemes.filter(function (k) { return k.id === x[0]; })[0];
-      return '<div class="aid"><h3><a href="support.html#' + s.id + '">' + s.name + '</a></h3><p>' + (x[1] ? x[1] : s.amount) + '</p></div>';
-    }).join('') + '<p class="small gap-top">2026년 자료입니다. 기준액은 지원 한도를 정하는 금액이며 제품 가격과 다릅니다. 정보통신보조기기는 해마다 품목이 바뀌므로 누리집에서 확인해 주세요.</p>';
+    return '<ul class="aids">' + d.support.map(function (x) {
+      var s = A.find(D.schemes, x[0]);
+      return '<li><h3><a href="support.html#' + s.id + '">' + s.name + '</a></h3><p>' + (x[1] || s.amount) + '</p></li>';
+    }).join('') + '</ul><p class="small gap-top">2026년 자료입니다. 기준액은 지원 한도를 정하는 금액이며 제품 가격과 다릅니다.</p>';
+  }
+  function phones(d) {
+    var out = d.phone ? [d.phone] : [];
+    d.support.forEach(function (x) { var p = A.find(D.schemes, x[0]).phone; if (p && !out.some(function (o) { return o[0] === p[0]; })) out.push(p); });
+    if (!out.some(function (o) { return o[0] === '1670-5529'; })) out.push(['1670-5529', '보조기기센터 대표번호']);
+    return out;
   }
 
   function show() {
+    if (clean) { clean(); clean = null; }
     var d = A.device(decodeURIComponent(location.hash.slice(1)));
     if (!d) {
       document.title = '기기 설명 | 보조기기 노트';
-      box.innerHTML = '<div class="wrap page-head"><h1>기기를 찾을 수 없습니다</h1><p>주소가 바뀌었을 수 있습니다. 목록에서 다시 골라 주세요.</p><p class="gap-top"><a class="btn" href="devices.html">기기 목록 보기</a></p></div>';
+      box.innerHTML = '<div class="wrap page-head"><h1 tabindex="-1">기기를 찾을 수 없습니다</h1><p>주소가 바뀌었을 수 있습니다. 목록에서 다시 골라 주세요.</p><p class="gap-top"><a class="btn" href="devices.html">기기 목록 보기</a></p></div>';
       return;
     }
+    var area = areaOf(d), demo = DEMOS[d.id], tel = phones(d), memo = A.store.get('ask', {});
     document.title = d.name + ' | 보조기기 노트';
-    function near(x) { return D.situations.filter(function (t) { return t.devices.indexOf(d.id) >= 0 && t.devices.indexOf(x.id) >= 0; }).length; }
-    var same = D.devices.filter(function (x) { return x.id !== d.id && (near(x) || x.areas.some(function (a) { return d.areas.indexOf(a) >= 0; })); })
-      .sort(function (a, b) { return near(b) - near(a); }).slice(0, 5);
-    box.innerHTML = '<div class="wrap page-head detail-head"><span class="pic">' + PICS(d.id) + '</span><div><h1 tabindex="-1">' + d.name + '</h1><p>' + d.line + '</p>' +
-      '<div class="btns gap-top">' + A.pickButtons(d.id) + '<button type="button" class="btn" id="listen">설명 듣기</button><button type="button" class="btn" id="copy">주소 복사</button></div></div></div>' +
-      '<section class="part gray" data-area="' + d.areas[0] + '"><div class="wrap"><h2>어떻게 작동하나</h2><p>' + d.about + '</p><ol class="track">' +
-      d.steps.map(function (s) { return '<li><strong>' + s[0] + '</strong><p>' + s[1] + '</p></li>'; }).join('') + '</ol>' +
-      (d.figure === 'piezo' ? piezo : '') +
-      (d.tryLink ? '<p class="gap-top"><a class="btn solid" href="' + d.tryLink[0] + '">' + d.tryLink[1] + '</a></p>' : '') +
-      (d.phone ? '<p class="gap-top"><a class="btn solid" href="tel:' + d.phone[0] + '">' + d.phone[1] + ' ' + d.phone[0] + '</a></p>' : '') +
+    box.innerHTML =
+      '<div class="wrap page-head"><p class="back"><a href="devices.html#' + area.id + '">' + area.title + ' 쓰는 기기</a></p><div class="detail-head"><span class="pic">' + PICS(d.id) + '</span><div><h1 tabindex="-1">' + d.name + '</h1><p class="lead">' + d.line + '</p></div></div>' +
+      '<p class="intro">' + d.about + '</p><div class="btns gap-top">' + A.compareButton(d.id) + '<button type="button" class="btn" id="listen">설명 듣기</button></div></div>' +
+
+      '<section class="part gray" id="how" data-area="' + area.id + '"><div class="wrap"><h2>어떻게 작동하나요</h2><ol class="track">' +
+      d.steps.map(function (s) { return '<li><strong>' + s[0] + '</strong><p>' + s[1] + '</p></li>'; }).join('') + '</ol>' + (d.figure === 'piezo' ? piezo : '') +
       (d.source ? '<p class="small gap-top">참고: ' + d.source + '</p>' : '') + '</div></section>' +
-      '<section class="part"><div class="wrap two"><div><h2>고르기 전에 확인할 것</h2><ul class="checks gap-top">' + d.checks.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul></div>' +
-      '<div><h2>지원받을 수 있는 제도</h2><div class="gap-top">' + supportHtml(d) + '</div></div></div></section>' +
-      (same.length ? '<section class="part"><div class="wrap"><h2>비슷한 상황에서 쓰는 기기</h2><ul class="toc">' + same.map(function (x) { return '<li><a href="#' + x.id + '">' + x.name + '</a></li>'; }).join('') + '</ul></div></section>' : '');
+
+      (demo ? '<section class="part" id="try"><div class="wrap"><h2>직접 해 보기</h2><p>' + demo.intro + '</p><div class="demo">' + demo.html + '</div></div></section>' : '') +
+
+      '<section class="part' + (demo ? ' gray' : '') + '" id="aid"><div class="wrap"><h2>어떤 지원을 받을 수 있나요</h2>' + aids(d) + '</div></section>' +
+
+      '<section class="part' + (demo ? '' : ' gray') + '" id="ask"><div class="wrap"><h2>어디에 물어보나요</h2><div class="two"><div><h3>전화할 곳</h3><ul class="phones">' +
+      tel.map(function (p) { return '<li><a class="tel" href="tel:' + p[0] + '">' + p[0] + '</a><span>' + p[1] + '</span></li>'; }).join('') + '</ul>' +
+      '<label for="region" class="gap-top block">가까운 보조기기센터</label><select class="field" id="region"><option value="">지역 고르기</option>' + A.regions().map(function (r) { return '<option>' + r + '</option>'; }).join('') + '</select><ul class="centers" id="center" aria-live="polite"></ul></div>' +
+      '<div><h3>고르기 전에 확인할 것</h3><ul class="checks">' + d.checks.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul>' +
+      '<label for="mine" class="gap-top block">더 물어볼 것</label><textarea class="field" id="mine" rows="2">' + A.esc(memo[d.id] || '') + '</textarea><p class="small">이 기기에만 저장됩니다.</p>' +
+      '<p class="btns"><button type="button" class="btn solid" id="print">확인할 것 인쇄하기</button></p></div></div></div></section>' +
+
+      '<div class="sheet" aria-hidden="true"><h1>' + d.name + '</h1><p>' + d.line + '</p><h2>확인할 것</h2><ul>' + d.checks.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul><h2>더 물어볼 것</h2><p id="sheet-mine"></p><h2>전화할 곳</h2><ul>' + tel.map(function (p) { return '<li>' + p[1] + ' ' + p[0] + '</li>'; }).join('') + '</ul><p>보조기기 노트, 2026년 자료</p></div>';
+
+    A.terms(A.$('.intro', box).parentNode); A.terms(A.$('#how')); A.terms(A.$('#aid'));
     if (d.figure === 'piezo') piezoSetup();
+    if (demo) clean = demo.setup();
+
+    var region = A.$('#region');
+    function center() { A.$('#center').innerHTML = region.value ? A.centerItems(region.value) : ''; }
+    region.value = A.store.get('region', ''); center();
+    region.addEventListener('change', function () { A.store.set('region', region.value); center(); });
+    A.$('#mine').addEventListener('input', function () { memo[d.id] = this.value; A.store.set('ask', memo); });
+    A.$('#print').addEventListener('click', function () { A.$('#sheet-mine').textContent = A.$('#mine').value; window.print(); });
+
     var talking = false, l = A.$('#listen');
     l.addEventListener('click', function () {
       if (talking) { A.speech.stop(); talking = false; l.textContent = '설명 듣기'; return; }
       talking = true; l.textContent = '그만 듣기';
       A.speech.say([d.name, d.line, d.about].concat(d.steps.map(function (s) { return s[0] + '. ' + s[1]; })).join('. '), null, function () { talking = false; l.textContent = '설명 듣기'; });
-    });
-    A.$('#copy').addEventListener('click', function () {
-      navigator.clipboard ? navigator.clipboard.writeText(location.href).then(function () { A.toast('주소를 복사했습니다'); }, function () { A.toast('복사하지 못했습니다. 주소창에서 직접 복사해 주세요.'); }) : A.toast('복사하지 못했습니다. 주소창에서 직접 복사해 주세요.');
     });
   }
   window.addEventListener('hashchange', function () { A.speech.stop(); show(); scrollTo(0, 0); var h = A.$('h1', box); if (h) h.focus({ preventScroll: true }); });
